@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PLKWCC MOTOR ELECTRIC VEHICLE RACE - 叫號系統</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom animations not covered by default Tailwind */
+        @keyframes flash {
+            0% { transform: scale(1); filter: blur(0); color: white; }
+            50% { transform: scale(1.1); filter: blur(4px); color: #facc15; } /* yellow-400 */
+            100% { transform: scale(1); filter: blur(0); color: white; }
+        }
+        .animate-flash {
+            animation: flash 0.2s ease-out forwards;
+        }
+        
+        /* Disable text selection for better app-like feel */
+        .no-select {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-full relative overflow-hidden bg-gray-900 font-sans no-select text-white">
+
+    <!-- Background Layer (Restored) -->
+    <div id="bg-layer" class="absolute inset-0 z-0 bg-cover bg-center transition-all duration-500 ease-in-out bg-gray-900"></div>
+
+    <!-- Overlay (Dimming) -->
+    <div id="overlay-layer" class="absolute inset-0 z-0 bg-gradient-to-br from-gray-800 to-gray-900 transition-all duration-500"></div>
+
+    <!-- Main Content -->
+    <div class="relative z-10 h-full flex flex-col items-center justify-between">
+        
+        <!-- Top Controls & Title -->
+        <div class="w-full p-6 flex justify-between items-start">
+            <div class="flex flex-col max-w-[70%]">
+                <h1 class="text-xl md:text-3xl font-black tracking-wider uppercase opacity-90 drop-shadow-md leading-tight text-yellow-400">
+                    PLKWCC
+                </h1>
+                <h2 class="text-sm md:text-xl font-bold tracking-wide uppercase opacity-80 drop-shadow-md">
+                    MOTOR ELECTRIC VEHICLE RACE
+                </h2>
+            </div>
+
+            <div class="flex gap-3 shrink-0">
+                <button onclick="speakNumber()" class="p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/10 transition-all active:scale-95 shadow-lg flex items-center gap-2" title="廣東話報號">
+                    <i data-lucide="megaphone" class="w-6 h-6"></i>
+                    <span class="font-bold text-sm hidden md:inline">叫號</span>
+                </button>
+                
+                <button onclick="resetNumber()" class="p-3 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-white/80 border border-white/10 transition-all active:scale-95" title="重置號碼">
+                    <i data-lucide="rotate-ccw" class="w-6 h-6"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Number Display Area -->
+        <div class="flex-1 flex items-center justify-center w-full relative">
+            
+            <!-- Invisible Click Zones -->
+            <div class="absolute inset-0 w-full h-full flex z-20">
+                <div onclick="prevNumber()" class="w-1/2 h-full cursor-w-resize group flex items-center justify-start pl-4 md:pl-10">
+                    <i data-lucide="chevron-left" class="opacity-0 group-hover:opacity-40 transition-opacity text-white w-24 h-24 drop-shadow-lg"></i>
+                </div>
+                <div onclick="nextNumber()" class="w-1/2 h-full cursor-e-resize group flex items-center justify-end pr-4 md:pr-10">
+                    <i data-lucide="chevron-right" class="opacity-0 group-hover:opacity-40 transition-opacity text-white w-24 h-24 drop-shadow-lg"></i>
+                </div>
+            </div>
+
+            <!-- The Number -->
+            <div id="number-display" 
+                 class="font-mono font-bold text-white z-10 transition-all duration-200"
+                 style="font-size: min(45vw, 500px); line-height: 1; text-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+                1
+            </div>
+        </div>
+
+        <!-- Bottom Controls -->
+        <div class="w-full p-6 flex items-end justify-between">
+            
+            <!-- Upload Button Container (Will be hidden after use) -->
+            <div id="upload-container">
+                <label class="cursor-pointer group flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 transition-all hover:pr-6 active:scale-95 relative z-30">
+                    <div class="bg-white/20 p-1.5 rounded-full group-hover:bg-white/30 transition-colors">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                    </div>
+                    <span class="text-sm font-medium text-white/90">添加背景</span>
+                    <input type="file" class="hidden" accept="image/*" onchange="handleImageUpload(event)">
+                </label>
+            </div>
+
+            <div class="text-white/40 text-xs text-right hidden md:block">
+                按鍵盤 <span class="border border-white/20 px-1 rounded">←</span> <span class="border border-white/20 px-1 rounded">→</span> 控制<br/>
+                空格鍵叫號
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // State
+        let currentNumber = 1;
+
+        // Elements
+        const numberDisplay = document.getElementById('number-display');
+        // Re-added references for background manipulation
+        const bgLayer = document.getElementById('bg-layer');
+        const overlayLayer = document.getElementById('overlay-layer');
+        const uploadContainer = document.getElementById('upload-container');
+        
+        // Functions
+        function updateDisplay() {
+            numberDisplay.innerText = currentNumber;
+            
+            // Trigger Flash Animation
+            numberDisplay.classList.remove('animate-flash');
+            void numberDisplay.offsetWidth; // Trigger reflow
+            numberDisplay.classList.add('animate-flash');
+            
+            // Remove class after animation completes
+            setTimeout(() => {
+                numberDisplay.classList.remove('animate-flash');
+            }, 200);
+        }
+
+        function nextNumber() {
+            currentNumber++;
+            updateDisplay();
+        }
+
+        function prevNumber() {
+            if (currentNumber > 1) {
+                currentNumber--;
+                updateDisplay();
+            }
+        }
+
+        function resetNumber() {
+            if(confirm('確定要重置號碼為 1 嗎？')) {
+                currentNumber = 1;
+                updateDisplay();
+            }
+        }
+
+        function speakNumber() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel(); // Stop any current speech
+                const text = `現在叫號 ${currentNumber}`;
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-HK';
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            } else {
+                alert("您的瀏覽器不支持語音功能");
+            }
+        }
+
+        // Handle Image Upload - Only allows one upload
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    const imageUrl = reader.result;
+                    
+                    // Set Background
+                    bgLayer.style.backgroundImage = `url(${imageUrl})`;
+                    bgLayer.style.backgroundColor = 'transparent';
+                    
+                    // Update Overlay to be darker/blurred for readability
+                    overlayLayer.className = "absolute inset-0 z-0 bg-black/40 backdrop-blur-[2px]";
+                    
+                    // HIDE the button after successful upload
+                    if(uploadContainer) {
+                        uploadContainer.style.display = 'none';
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+                // Prevent default scrolling for Space
+                if(e.key === ' ') e.preventDefault(); 
+                nextNumber();
+            } else if (e.key === 'ArrowLeft') {
+                prevNumber();
+            }
+        });
+    </script>
+</body>
+</html>
